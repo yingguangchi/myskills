@@ -8,6 +8,8 @@
 - general-project-workflow: 通用项目开发流程
 - miniprogram-workflow: 小程序专用开发流程（含腾讯云官方skills）
 - project-workflow: 项目开发流程（旧版，已弃用）
+- project-init: 项目规则文档生成（旧版，已被 ai-project-init 取代）
+- ai-project-init: 项目初始化全链路框架——选型→仓库骨架→AGENTS 分层→memory-bank→CI，五阶段带验收判据，含 13 个模板资产（AGENTS/规则层/memory-bank/CI）
 - auto-sync-skills-to-github: Skills自动同步工具
 
 ## 同步信息

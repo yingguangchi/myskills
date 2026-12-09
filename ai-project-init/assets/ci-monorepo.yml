@@ -1,0 +1,54 @@
+# CI 模板（monorepo 多端）——实例化说明：
+# 1. {{PKG_A}}/{{PKG_B}} 换成实际包名；jobs 按端增删
+# 2. 契约包（contracts）变更同时触发各端 = 集成兜底
+# 3. 冒烟步骤按各端实际构建命令替换
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  {{pkg_a}}:
+    name: {{端 A}}（typecheck + 冒烟构建）
+    runs-on: ubuntu-latest
+    # 原生路径触发：本端或契约包变更才跑
+    if: github.event_name == 'push' || !null
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: {{install 命令，如 corepack enable && pnpm install --frozen-lockfile --filter {{PKG_A}}...}}
+      - run: {{端 A typecheck/lint}}
+      - run: {{端 A 冒烟构建}}
+
+  {{pkg_b}}:
+    name: {{端 B}}（typecheck + 测试{{+ 需要真实依赖时加 services}}）
+    runs-on: ubuntu-latest
+    {{如需数据库：services: postgres: …}} 
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: {{install --filter {{PKG_B}}...}}
+      - run: {{生成步骤，如 prisma generate / 代码生成}}
+      - run: {{端 B typecheck}}
+      - run: {{端 B 测试}}
+      {{可选：DDL/迁移对真实库的幂等执行验证}}
+
+  contracts:
+    name: 契约包（快速失败）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: {{install --filter contracts...}}
+      - run: {{contracts typecheck}}
+
+# 路径过滤版（更省 runner）：把上面的 push/pull_request 改为
+# on:
+#   push:
+#     paths: ['{{端A}}/**', 'contracts/**']
+# 每端一个独立 workflow 文件（推荐端多时用）

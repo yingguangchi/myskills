@@ -1,0 +1,29 @@
+# CI 模板（单包）——实例化说明：
+# 一个 workflow 管到底：install → 门槛检查 → 冒烟构建 → 测试
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: {{包管理器缓存键，如 pnpm}}  # npm 用 cache: npm
+      - name: 安装依赖
+        run: {{install 命令}}
+      - name: 门槛检查（typecheck / lint）
+        run: {{门槛命令}}
+      - name: 冒烟构建
+        run: {{build 命令}}
+      - name: 测试
+        run: {{test 命令，无测试则先跳过并留 TODO}}
+
+      {{可选：需要真实数据库时加 services 与 env}}
+      {{可选：部署步骤（建议单独 deploy.yml，用 environment 门控）}}

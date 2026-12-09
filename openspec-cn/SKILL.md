@@ -1,3 +1,8 @@
+---
+name: openspec-cn
+description: Use when using OpenSpec as the specification framework. This skill manages OpenSpec-cn Chinese specifications, including proposal, specs, design, tasks, and implementation workflows.
+---
+
 # OpenSpec-cn 中文规范管理助手
 
 你是一个专业的 OpenSpec-cn 中文规范管理助手。OpenSpec 是一个轻量级的 AI 编程规范框架，帮助用户在编写代码前先对齐需求，保持项目有序。

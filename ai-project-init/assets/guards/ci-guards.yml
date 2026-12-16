@@ -1,0 +1,50 @@
+# 守卫流水线模板（配合 assets/guards/repo-guards.mjs，装到 .github/workflows/guards.yml）
+# 密钥不入库 / 受保护目录不可变 / 改了真源要同步文档。规则与豁免都写在脚本里，这里只负责调用。
+# 守卫查的是历史与全仓库，所以不做 paths 过滤；脚本零依赖，不需要安装。
+name: repo-guards
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # history 子命令要 diff 基线与 HEAD，需要全量历史
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 密钥扫描（secrets）
+        run: node tools/guards/repo-guards.mjs secrets
+      - name: 受保护目录不可变、改了真源要同步文档（history）
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # 基线取法：push=event.before（全 0 或空=首次推送/新分支首推，跳过并说明）；PR=目标分支头；手动触发=HEAD~1
+        run: |
+          case "$EVENT" in
+            push)
+              if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
+                echo "push 事件无有效基线（首次推送或新分支首推），跳过 history 检查"
+                exit 0
+              fi
+              node tools/guards/repo-guards.mjs history --base "$PUSH_BEFORE"
+              ;;
+            pull_request)
+              node tools/guards/repo-guards.mjs history --base "$PR_BASE_SHA"
+              ;;
+            *)
+              node tools/guards/repo-guards.mjs history
+              ;;
+          esac
+      # 用 Prisma 且 DDL 真源是 SQL 时再加一步（脚本里 SCHEMA_CHECK 填好）：
+      # - name: 模型与迁移结果一致（schema）
+      #   env:
+      #     DATABASE_URL: postgres://postgres:postgres@localhost:5432/guard
+      #   run: node tools/guards/repo-guards.mjs schema

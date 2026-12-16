@@ -3,6 +3,7 @@
 > **这是什么**：逐步执行清单，源自{{需求/排期文档指针}}，转成「小步 + 每步验证锚点」格式。**不含代码**。
 > **怎么用**：一步一新会话 → 计划模式确认 → 执行 → 验证全绿 → 回写 progress.md → commit。
 > 状态图例：`[ ]` 未开始 · `[~]` 进行中 · `[x]` 已完成
+> 体量：每条线一个顶层小节，标题「N · 线名」；做完一条线就 `node tools/memory-bank/archive.mjs plan --move N`（先加 `--dry-run`）搬进 `memory-bank/archive/implementation-plan-done.md`，没结的事项写到本文件开头。
 
 ---
 

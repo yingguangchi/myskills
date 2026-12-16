@@ -1,6 +1,7 @@
 # 开发地图（architecture）
 
 > 文件地图 + 调用链 + 高频/高风险区 + 阅读顺序。每完成一个施工步回写（新文件归位、链路变化标注）。
+> 只写代码里看不出来的（为什么这样分、哪条链路有坑）；命令以 `package.json` 为准，版本号不抄。
 
 ## 技术栈一句话
 
@@ -37,4 +38,5 @@
 
 ## 新会话阅读顺序
 
-① 根 AGENTS.md（自动加载）→ ② progress.md（做到哪）→ ③ 本文件 → ④ implementation-plan.md 本步条目 → ⑤ 按需 workflow.md → ⑥ 对应规范文档。
+① 根 AGENTS.md（自动加载）→ ② `pnpm status`（做到哪、什么在等人）→ ③ 本文件对应小节 → ④ implementation-plan.md 对应一节（做完的线在 `archive/implementation-plan-done.md`）→ ⑤ 按需 workflow.md → ⑥ 对应规范文档。
+progress.md 不整读：要细节按摘要里的节标题去查。

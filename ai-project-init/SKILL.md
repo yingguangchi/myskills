@@ -1,21 +1,31 @@
 ---
 name: ai-project-init
-description: 通用项目初始化框架——从需求/选型到可开工的工程骨架 + AI 协作全链路配置（技术栈无关，手动调用）。
+description: 通用项目初始化框架——从需求/选型到可开工的工程骨架 + AI 协作全链路配置（技术栈无关，手动调用）。能机器查的规矩落成检查，文字只留靠判断的。
 disable-model-invocation: true
 ---
 
 # 项目初始化（栈无关全链路框架）
 
-把「一个想法/一份需求」变成「AI 可持续施工的可开工仓库」：选型 → 仓库骨架 → AGENTS 分层 → memory-bank + AI 协作配置 → CI 与验证，五阶段一次做对。模板在 `assets/`，按项目栈现场实例化。
+把「一个想法/一份需求」变成「AI 可持续施工的可开工仓库」：选型 → 仓库骨架 → AGENTS 与规则机械化 → memory-bank + AI 协作配置 → CI 与验证，五阶段一次做对。模板在 `assets/`，按项目栈现场实例化。已有仓库只补协作层 → 从阶段③ 开始，先按 `references/audit-method.md` 盘点一遍旧文字。
 
-**分界**：本技能只装**流程纪律**（怎么决策、怎么分层、怎么验收）；栈特定知识（框架写法、API 用法）由对应栈的技能/文档承担，坑记进项目自己的 AGENTS.md。
+**分界**：本技能只装**流程纪律**（怎么决策、怎么分层、怎么验收）；栈特定知识（框架写法、API 用法）由实时文档工具（Context7）承担，不装成技能。
+
+**贯穿③④⑤ 的一条原则——写给 AI 看的每一句话先归类**：
+
+| 这句话是…… | 怎么处理 |
+|---|---|
+| 复述代码（版本号、目录树、接口数、命令清单、CI 做了什么） | 不写。代码、配置、CI 里有；文档里要出现就用脚本生成 |
+| 能机器查的规矩（密钥、迁移、接口冻结、禁词、依赖版本） | 写成检查（测试 / 守卫 / CI），不留文字 |
+| 只能靠判断的规矩（计划先行、提交纪律、最简实现、产品红线） | 留文字，一行一条 |
+
+依据见文末「为什么这样设计」。
 
 ## 开工前检查（缺什么先向用户要，不猜）
 
 - [ ] 项目一句话目标（做什么、给谁）
 - [ ] 栈已定？定了收集：目标端、框架全家桶及其版本、包管理器、数据存储
 - [ ] 栈未定？→ 阶段① 输出；已定？→ 直接从阶段② 开始
-- [ ] 现有代码库？（brownfield 跳过骨架创建，直接从阶段③ 补协作层）
+- [ ] 现有代码库？跳过骨架创建，从阶段③ 补协作层
 
 ## 阶段① 选型决策（栈未定时）
 
@@ -27,7 +37,7 @@ disable-model-invocation: true
 | 目标端 | Web / 移动 App / 小程序 / 桌面 / CLI / 库 | 多端 → 一套多端框架（如跨端方案）或分端包 |
 | 数据与合规 | 数据敏感度、部署环境（云/自建/离线） | 敏感 → 数据库与密钥边界前置设计 |
 
-完成判据：**`memory-bank/tech-stack.md` 就位**——选了什么、为什么、否决了什么（决策留痕，模板见 `assets/memory-bank/tech-stack.md`）。
+完成判据：**`memory-bank/tech-stack.md` 就位**——选了什么、为什么、否决了什么（模板见 `assets/memory-bank/tech-stack.md`）。
 
 ## 阶段② 仓库策略与骨架
 
@@ -37,60 +47,81 @@ disable-model-invocation: true
 - **通用纪律**：框架全家桶版本统一锁定；编译器/构建器与框架强耦合时禁单独升级（先查耦合再动）
 - **通用纪律**：现代包管理器（pnpm≥10 / npm / yarn）默认拦截依赖安装脚本——装完若构建工具未生效，检查并显式白名单（pnpm 在 workspace 文件 `onlyBuiltDependencies`）
 
-完成判据：**包管理器 install 通过**，workspace 三包（或单包）相互可解析。
+完成判据：**包管理器 install 通过**，workspace 各包相互可解析。
 
-## 阶段③ AGENTS 分层
+## 阶段③ AGENTS 与规则机械化
 
-**分界原则**：**常驻 = 编辑时约束**（行为准则、铁律——写代码那一刻必须生效的）；**按需 = 开工时流程**（步骤、细则——开工三读时才翻的）。分错的代价：常驻太长稀释注意力，按需放了铁律则在长上下文中被忽略。
+1. **先列铁律清单**：和用户逐条确认「违反即返工」的规矩（安全边界、数据真源、产品红线、接口冻结面、提交纪律）。每条标去向：`检查` 还是`文字`。
+2. **能查的写成检查**（对照表 `assets/guards/rules-to-checks.md`）：
+   - `assets/guards/repo-guards.mjs` → `<repo>/tools/guards/`（零依赖）：密钥扫描、受保护目录不可变、改了真源要同步文档。只改文件头的配置段。
+   - `assets/guards/repo-rules.spec.ts` → 各端 `test/`：源码扫描与配置断言的骨架（去注释、sanity 断言、棘轮）。
+   - **每条检查都要故意写坏一次、看到红，再恢复成绿**——没红过的检查等于没装。
+   - 查不了的 → 根 AGENTS.md「项目习惯」，一行一条。
+3. **根 AGENTS.md**（模板 `assets/AGENTS-root.md`）：是什么一句话 + 约定 + 行为准则四条 + 项目习惯，**≤40 行**。不写技术栈版本、目录树、接口 / 模块数量、命令清单、CI 描述。
+4. **端级 AGENTS.md 默认不建**：端里的判断类规矩并进根「项目习惯」。条数多到根放不下、且要按目录生效时才建，并且只写判断类（`assets/AGENTS-end.md`）。模块细则层 `rules/` 同理，默认不加（`assets/rules-overview.md`、`assets/rules-module.md` 留作需要时的模板）。
 
-用模板实例化（占位符见文件内注释）：
-
-- `assets/AGENTS-root.md` → 根 AGENTS.md（铁律 ≤10 条 + 行为准则压缩版 + 三读指针）
-- `assets/AGENTS-end.md` → 每端一份（client/AGENTS.md、server/AGENTS.md…）：请求层/目录/验证命令等端级细则；**单包项目不单开端文件，端级细则并入根**（根可放宽至 ≤50 行）
-
-**可选第三层——模块细则 `rules/`**（仅当模块级规则多到端文件放不下、或需按目录生效时启用，否则不加——三层已够）：`rules/overview.md`（导航+维护纪律）+ 每模块一个 `{{模块}}-rules.md`（头部 `globs:` 声明适用目录，AI 按此匹配加载）。维护三纪律：**每文件只管一个领域；重复内容引用不复制；增删改同步 overview 索引**。模板 `assets/rules-overview.md`、`assets/rules-module.md`。
-
-完成判据：**根 + 每端 AGENTS.md 就位**，根文件 ≤40 行。
+完成判据：根 AGENTS.md ≤40 行且不含复述代码的内容；铁律清单上每条要么有一条红过的检查，要么明示归入「项目习惯」。
 
 ## 阶段④ memory-bank + AI 协作配置
 
 **memory-bank 五件套**（模板在 `assets/memory-bank/`，施工事实源，随 git 提交）：
 
-| 文件 | 作用 |
-|---|---|
-| `tech-stack.md` | 选型决策留痕（阶段①产物） |
-| `implementation-plan.md` | 施工步骤清单：小步 + 每步验证锚点，不含代码 |
-| `progress.md` | 进度台账：每步做了什么/改了哪些文件/踩坑——**新会话第一个读** |
-| `architecture.md` | 开发地图：目录地图/调用链/高频区/高风险区/新会话阅读顺序 |
-| `workflow.md` | 施工流程完整版：计划模式先行/一步一会话/收步三件/行为准则全文 |
+| 文件 | 作用 | 体量纪律 |
+|---|---|---|
+| `tech-stack.md` | 选型决策留痕（阶段①产物） | — |
+| `implementation-plan.md` | 施工步骤：每条线一节（范围 + 验证锚点），不含代码 | 做完一条线就归档，未结事项写到文件开头 |
+| `progress.md` | 进度台账：只追加，每条线一节 | 新会话不整读，跑 `pnpm status`；只留最近 7 天，更早的按月归档 |
+| `architecture.md` | 开发地图：目录地图 / 调用链 / 高频区 / 高风险区 / 阅读顺序 | 只写代码里看不出的「为什么」 |
+| `workflow.md` | 施工流程完整版 + 行为准则全文 + 并行施工纪律 | — |
 
-维护触发器：**AI 重复询问同一问题 = 该答案写进 memory-bank 的信号**。
+两个脚本随技能给：`assets/memory-bank/status.mjs`、`archive.mjs` → `<repo>/tools/memory-bank/`，根 `package.json` 加 `"status": "node tools/memory-bank/status.mjs"`。台账写法约定：**节标题以日期开头**（`## YYYY-MM-DD · 线名`），状态类小标题用加粗（`**待办**：`）——摘要和归档都靠这两条认。
+
+**新会话阅读顺序**（写进根 AGENTS.md 和 architecture.md）：根 AGENTS.md → `pnpm status` → `architecture.md` 对应小节 → `implementation-plan.md` 对应一节 → 需要时 `workflow.md` → 口径文档对应处。
+
+**口径文档与代码同步**：文档里能从代码算出来的部分（表结构、接口清单、页面清单）**用脚本生成、带起止标记**，CI 查「重新生成后与文档里的区块一致」；人只写代码里查不出来的（为什么这样设计、取舍）。不靠「记得同步」。
 
 **AI 协作配置**：
 
-- 技能安装原则：**官方或久经验证（高星/官方仓）优先；技能补流程纪律，不补框架知识**——栈知识交给 Context7 等实时文档工具
-- 项目级技能放 `<repo>/.agents/skills/`（随 git 共享）；个人通用技能放用户级目录
-- MCP 按需接入：实时文档类（如 Context7）+ 只读数据类（如数据库）；凭证走 env
+- 不装框架 / 库文档类技能，也不写复述契约或代码的项目技能（见文末）；栈知识交给 Context7。
+- 高频且机械的操作 → 固化成脚本（`tools/`），接进 `package.json` scripts 或 CI；技能只在需要多步判断时才提。
+- 项目级技能放 `<repo>/.agents/skills/`（随 git 共享）；个人通用技能放用户级目录。
+- MCP 按需接入：实时文档类（Context7）+ 只读数据类；凭证走 env。
+- 多会话 / 多子代理并行施工的纪律写进 `workflow.md`（只提交自己的路径、禁 `git add -A`、并行期间不 amend / reset / rebase）。
 
-完成判据：**五件就位 + 至少一条施工管线可达**（本机有 mattpocock 管线则在 workflow.md 写明衔接；没有则 workflow 自含）。
+完成判据：五件就位 + `pnpm status` 能跑 + 至少一条施工管线可达。
 
 ## 阶段⑤ CI 与验证
 
-CI 按端拆分、原生路径触发（monorepo 用 `assets/ci-monorepo.yml`，单包用 `assets/ci-single.yml` 实例化）；共享契约包变更同时触发各端做集成兜底。
+- 各端流水线按路径触发（monorepo 用 `assets/ci-monorepo.yml`，单包用 `assets/ci-single.yml`）；契约包变更同时触发各端。
+- **守卫流水线**（`assets/ci-guards.yml`）：每次 push / PR 跑 `repo-guards.mjs`。它查的是历史与全仓库，不做路径过滤，要完整历史（`fetch-depth: 0`）。
+- 有数据库的：全部迁移在同一个库上**连跑两遍**（验幂等）；ORM 模型与迁移结果做一致性比较（只拦表与列层面）。
+- 有包体上限的平台：构建后算体积，超限退出码 1。
+- 守卫流水线推送前先在本地跑同一条命令。
 
-**总验收（7 项全绿才算 init 完成，converge：不绿不收）**：
+**总验收（10 项全绿才算 init 完成，converge：不绿不收）**：
 
 - [ ] 包管理器 install 通过
 - [ ] 门槛命令存在且绿（typecheck / lint）
-- [ ] **每端跑通一次冒烟构建**（build/generate——比「文件存在」硬，能抓版本不兼容类真错；含后台服务启动时等待留足或用健康检查重试，固定 sleep 易假失败）
-- [ ] 根 + 各端 AGENTS.md 就位
-- [ ] memory-bank 五件就位
-- [ ] CI workflow 文件语法合法（YAML 可解析）
+- [ ] 每端跑通一次冒烟构建（比「文件存在」硬，能抓版本不兼容类真错；后台服务用健康检查重试，固定 sleep 易假失败）
+- [ ] 根 AGENTS.md ≤40 行、不含复述代码的内容
+- [ ] 铁律清单每条有去向，检查类每条都红过一次
+- [ ] 守卫流水线在 CI 里，且本地跑过同样的命令
+- [ ] memory-bank 五件就位，`pnpm status` 能跑
+- [ ] 有数据库的：迁移连跑两遍通过（没有数据库划掉）
+- [ ] 各 CI workflow 文件语法合法（YAML 可解析）
 - [ ] git 首次 commit 完成
 
 ## 收尾（init 的终点 = 施工的起点）
 
-向用户请示：「初始化完成，7 项验收全绿。是否进入需求细化（/grill-with-docs）、先做评审原型（/hi-fi-prototype-workflow）或直接开始第一个施工步？」——**经确认才进入**，不自动开工。
+向用户请示：「初始化完成，10 项验收全绿。是否进入需求细化（/grill-with-docs）、先做评审原型（/hi-fi-prototype-workflow）或直接开始第一个施工步？」——**经确认才进入**，不自动开工。
+
+## 上线后的维护节拍
+
+- **每次收步**：验证全绿 + 台账追加一节 + commit（见 workflow.md）。
+- **做完一条线**：`archive.mjs plan --move <节号或标题>` 把它的计划节搬进归档；没结的事项写到在用文件开头。
+- **台账超过 7 天**：`archive.mjs progress`（先 `--dry-run`）。
+- **同一类错出第二次**：先写成检查；写不成再往「项目习惯」加一行。
+- **每隔四周做一次「说明文字体检」**（做法见 `references/audit-method.md`）：哪些说明文件从没被读过、哪些规矩没有强制点、复述代码的内容过期了没有。删留凭证据，不凭「省 token」。
 
 ## 上下游协同（hi-fi-prototype-workflow）
 
@@ -100,21 +131,41 @@ CI 按端拆分、原生路径触发（monorepo 用 `assets/ci-monorepo.yml`，�
 
 **产物位置**：原型与分段源码放 `原型/`（见 `assets/project-layout.md`）；基线落项目口径目录。口径文档由原型线产出、本技能只引用，**不在两处各写一份**（防漂移）。
 
+## 为什么这样设计（证据）
+
+来自一个按本技能 v1 初始化的真实仓库（四周、500 多个会话）的实测：
+
+- 写给 AI 的 87 条主张里，39 条是复述代码——抽查的都对不上代码了（版本号、分包清单、接口数与错误码数）；44 条规矩只有 1 条被机器强制。
+- 6 个第三方库文档技能在 514 个会话里零加载；两份端级 AGENTS.md 最后全变成复述代码并过期。
+- 对照实验 36 次（三档文字、两道真题、盲评）：文字从极简加到最多，分数没有变好（92.5 / 92.0 / 94.0），输出多花约四成。
+- 进度台账不到四周长到 695KB、152 节，「动代码前必读」实际读不动；改成摘要后 12KB。施工计划 165KB 里 95KB 是做完的线。
+- 数据库设计文档里手抄的 DDL 比迁移落后 5 张表、68 个列。
+- 反面教训：按「实验没测出差别」删掉靠判断的四条行为准则（Karpathy）是错的——它们管的是实验题考不到的日常编辑习惯，已原样恢复。
+
 ## 模板清单
 
 ```
 assets/
-├── AGENTS-root.md          根 AGENTS 模板（铁律/行为准则/三读指针）
-├── AGENTS-end.md           端级 AGENTS 模板
-├── project-layout.md       项目目录分类规范（docs/rules/map/key/scripts…）
-├── rules-overview.md       rules/ 导航模板（使用方式/优先级/维护纪律）
-├── rules-module.md         模块细则模板（globs 适用范围/约束/好坏示例）
+├── AGENTS-root.md          根 AGENTS 模板（约定 / 行为准则 / 项目习惯；≤40 行）
+├── AGENTS-end.md           端级 AGENTS 模板（默认不建；只写判断类）
+├── project-layout.md       项目目录分类规范（docs/rules/tools/key/memory-bank…）
+├── rules-overview.md       rules/ 导航模板（需要第三层时才用）
+├── rules-module.md         模块细则模板（需要第三层时才用）
+├── guards/
+│   ├── rules-to-checks.md  铁律 → 检查 对照表 + 源码扫描的手法
+│   ├── repo-guards.mjs     仓库守卫（密钥 / 受保护目录 / 同步文档 / ORM 模型镜像）
+│   ├── ci-guards.yml       守卫流水线
+│   └── repo-rules.spec.ts  源码扫描规则骨架（jest / vitest）
 ├── memory-bank/
 │   ├── tech-stack.md       选型决策记录
 │   ├── implementation-plan.md  施工步骤清单
 │   ├── progress.md         进度台账
 │   ├── architecture.md     开发地图
-│   └── workflow.md         施工流程 + 行为准则全文
+│   ├── workflow.md         施工流程 + 行为准则全文 + 并行施工
+│   ├── status.mjs          当前进度摘要（pnpm status）
+│   └── archive.mjs         台账按月归档、做完的计划节归档
 ├── ci-monorepo.yml         多端 CI（按路径触发 + 契约双挂）
 └── ci-single.yml           单包 CI
+references/
+└── audit-method.md         说明文字体检：盘点、机械化、对照实验、踩过的坑
 ```

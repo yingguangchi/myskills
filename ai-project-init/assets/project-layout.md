@@ -11,7 +11,7 @@
 | `rules/` | 机器/Agent 消费的规则：AGENTS.md（根+各端）、模块细则 `{{模块}}-rules.md`（头部 globs 声明适用目录） | 人看的说明书（那是 docs/） | AGENTS.md 固定名；模块细则 `{{模块}}-rules.md`，索引固定 `rules/overview.md` |
 | `map/` | 地图类：架构图、调用链、目录地图（若项目大，从 memory-bank/architecture.md 拆出图件） | 进度类内容 | `{{主题}}-map.md` |
 | `key/` | 密钥与凭证（**gitignore 排除**；只放 `.example` 模板入库） | 配置正文；任何会提交的内容 | `*.example` 入库，真件永不 |
-| `scripts/` | 一次性/运维脚本：校验、数据迁移、部署辅助 | 业务代码；测试（归各端 test 目录） | kebab-case，`{{动词}}-{{对象}}.sh/.mjs` |
+| `tools/` | 随仓库长期用的脚本：仓库守卫（`guards/`）、台账摘要与归档（`memory-bank/`）、文档生成；零依赖、接进 `package.json` scripts 或 CI | 业务代码；测试（归各端 test 目录） | kebab-case，`{{动词}}-{{对象}}.mjs`；一次性脚本不入库 |
 | `.agents/skills/` | 项目级 AI 技能（随 git 共享给所有协作者/会话） | 个人通用技能（放用户级目录） | kebab-case 目录 + SKILL.md |
 | `memory-bank/` | 施工事实源五件套（tech-stack / implementation-plan / progress / architecture / workflow） | 口径文档（那是 docs/）；日志 | 固定五文件名 |
 | `contracts/` | monorepo 共享契约包（类型/错误码/枚举） | 端内实现 | 包名 `@{{org}}/contracts` |

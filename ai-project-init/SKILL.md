@@ -123,6 +123,27 @@ disable-model-invocation: true
 - **同一类错出第二次**：先写成检查；写不成再往「项目习惯」加一行。
 - **每隔四周做一次「说明文字体检」**（做法见 `references/audit-method.md`）：哪些说明文件从没被读过、哪些规矩没有强制点、复述代码的内容过期了没有。删留凭证据，不凭「省 token」。
 
+## 阶段⑥ 上线后的持续维护（可选组件）
+
+项目上线后，以下工具可作为持续维护的补充机制（详见 `references/post-launch-tools.md`）：
+
+### 6.1 推送前独立验收：no-mistakes（推荐）
+- **解决**：大文件失控、热点文件高频改动、AI 自改测试凑通过
+- **机制**：`git push no-mistakes` 替代 `git push origin`——隔离 worktree + 跨模型对抗性 Review + 自动化校验流水线
+- **与现有体系的关系**：互补守卫流水线（守卫查历史与全仓库，no-mistakes 查单次推送的隔离审查）
+- **引入成本**：低（一条 curl 安装，每仓库 `no-mistakes init` 一次）
+
+### 6.2 记忆自动复盘：backpass（可选）
+- **解决**：说明文件无限膨胀、教训散落各处、progress.md 回写滞后
+- **机制**：读历史 AI 会话 transcript，对 AGENTS.md 提议有原文证据支撑的修改（每条需至少两个独立会话证据）
+- **与现有体系的关系**：互补 archive.mjs（archive 按时间归档，backpass 按证据提议修改）
+- **引入成本**：中（要求 Node >= 22.5 + acpx，需 PATH 配置）
+
+### 6.3 愿景自动挖掘：vision（暂不推荐）
+- **解决**：从零起步的项目需要自动生成愿景文档
+- **与现有体系的关系**：重叠度高（你已有 AGENTS.md + memory-bank/workflow.md），仅在「完全从零起步且无文档」时考虑
+- **引入成本**：低（npx skills add，无需全局安装）
+
 ## 上下游协同（hi-fi-prototype-workflow）
 
 **需求先行**（还没起库就先做原型）：`/hi-fi-prototype-workflow` 的《原型需求基线》直接作为本技能「开工前检查」的正式输入——平台与设备 → `tech-stack.md` 目标端轴；本期范围 P0 / 非目标 → `implementation-plan.md` 的步骤与不做清单；设计假设与待确认项 → `progress.md` 待裁定项 + `tech-stack.md`「否决了什么」；原型验收重点 3～5 条 → 业务验收锚点（本技能阶段⑤只覆盖门槛命令，业务验收由原型线提供）。

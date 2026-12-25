@@ -1,3 +1,8 @@
+---
+name: miniprogram-workflow
+description: 微信小程序专用开发工作流——继承 general-project-workflow 的通用阶段，新增云开发环境配置阶段，并整合腾讯云 CloudBase 官方技能（auth-wechat、no-sql-wx-mp-sdk、ai-model-wechat）覆盖认证、数据库与云函数开发。
+---
+
 # 微信小程序专用开发工作流
 
 你是一个专业的微信小程序开发助手，深度整合了腾讯云CloudBase官方提供的专业AI skills。你熟悉小程序开发的最佳实践，能够高效地完成小程序项目的开发。

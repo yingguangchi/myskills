@@ -2,3 +2,5 @@
 *.log
 *.tmp
 .*.swp
+.scratch/
+.video_agent/

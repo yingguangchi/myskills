@@ -35,7 +35,7 @@ git clone <本仓库地址> && cd myskills
 
 安装脚本按内置「目标 → 路径」映射表逐项安装，行为契约：
 
-- **symlink 优先**：仓库自有技能链接到三个技能根目录（ZCode `~/.zcode/skills/`、Claude `~/.claude/skills/`、共享 `~/.agents/skills/`），角色定义链接到 `~/.zcode/agents/`，全局规范安装到 `~/.zcode/AGENTS.md`。
+- **symlink 优先**：仓库自有技能链接到三个技能根目录（ZCode `~/.zcode/skills/`、Claude `~/.claude/skills/`、共享 `~/.agents/skills/`），全局规范安装到 `~/.zcode/AGENTS.md`。**角色定义例外：始终复制为真实文件**到 `~/.zcode/agents/`，并在安装时把正文里的 `~/.zcode/` 展开为绝对路径——ZCode 代理加载器只认真实文件（symlink 会让代理全部消失），且 Read 工具要求绝对路径。改角色定义要改仓库 `agents/` 再重跑安装。
 - **只管仓库自有内容**：仓库目录即清单，其他来源的技能（Matt Pocock 套件、bailian 等）绝不触碰。
 - **备份再替换**：目标位置已有同名真实目录/文件时，先备份为 `<名>.bak-<时间戳>` 再替换，本地未进仓的改动不丢。技能/角色目录的备份一律放到扫描根之外的 `-backups` 兄弟目录（如 `~/.zcode/skills-backups/`、`~/.zcode/agents-backups/`），避免加载器把 `.bak` 目录误当技能发现；单文件备份（`~/.zcode/AGENTS.md`、`quota-snapshot.py`）仍在原位置。
 - **幂等**：重复跑只刷新链接，不重复备份、不报错，可随时重跑恢复一致状态。

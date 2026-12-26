@@ -11,6 +11,7 @@ Sources (no secrets are written to the output or printed):
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import shutil
@@ -23,8 +24,39 @@ HOME = os.path.expanduser("~")
 CONFIG_DIR = os.path.join(HOME, ".config", "opencode")
 OUT_PATH = os.path.join(CONFIG_DIR, "quota-status.json")
 CLI = "/Applications/OpenCode.app/Contents/Resources/opencode-cli"
-BL_FALLBACK = "/Applications/ServBay/package/node/current/bin/bl"
 BL_PROFILE = os.environ.get("QUOTA_BL_PROFILE", "personal")
+
+
+def _node_version_key(path: str) -> tuple[int, ...]:
+    """Sort key for nvm paths like .../node/v22.9.0/bin/bl."""
+    version = path.split("/node/", 1)[1].split("/", 1)[0] if "/node/" in path else ""
+    parts = []
+    for piece in version.lstrip("v").split("."):
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts or (0,))
+
+
+def find_bl() -> str | None:
+    """Locate the Bailian CLI without hardcoding a machine-specific path.
+
+    Order: PATH -> $NVM_BIN -> nvm-managed Node bins (newest first) -> common bin dirs.
+    """
+    found = shutil.which("bl")
+    if found:
+        return found
+    candidates: list[str] = []
+    nvm_bin = os.environ.get("NVM_BIN")
+    if nvm_bin:
+        candidates.append(os.path.join(nvm_bin, "bl"))
+    nvm_matches = glob.glob(os.path.join(HOME, ".nvm", "versions", "node", "*", "bin", "bl"))
+    candidates.extend(sorted(nvm_matches, key=_node_version_key, reverse=True))
+    candidates.append(os.path.join(HOME, ".local", "bin", "bl"))
+    candidates.extend(["/opt/homebrew/bin/bl", "/usr/local/bin/bl"])
+    for candidate in candidates:
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return None
 
 
 def run(cmd: list[str], timeout: int = 25) -> subprocess.CompletedProcess[str]:
@@ -194,13 +226,18 @@ def heuristic_alibaba_used_pct(node: object) -> float | None:
 
 
 def query_alibaba() -> dict:
-    bl = shutil.which("bl") or BL_FALLBACK
-    if not os.path.exists(bl):
+    bl = find_bl()
+    if not bl:
         return {"ok": False, "error": "bl cli not found"}
     try:
-        proc = run(
+        env = os.environ.copy()
+        env["PATH"] = os.path.dirname(bl) + os.pathsep + env.get("PATH", "")
+        proc = subprocess.run(
             [bl, "usage", "token-plan", "--output", "json", "--config", BL_PROFILE],
+            capture_output=True,
+            text=True,
             timeout=25,
+            env=env,
         )
         if proc.returncode != 0:
             msg = (proc.stderr or proc.stdout or "").strip().splitlines()

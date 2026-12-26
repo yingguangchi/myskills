@@ -11,7 +11,9 @@
 #     → 各 harness 技能根目录；agents/*.md → ZCode 角色目录；config/AGENTS.md → ZCode 全局规范；
 #     config/scripts/quota-snapshot.py → ~/.config/opencode/scripts/quota-snapshot.py（额度脚本）。
 #   - 清单 = 仓库目录本身（不另设 manifest）；绝不触碰目标目录里其他来源的内容。
-#   - 逐项 symlink；已有同名真实目录/文件先备份为 <名>.bak-<时间戳> 再替换；
+#   - 技能/全局规范/额度脚本逐项 symlink；角色定义始终复制为真实文件并展开正文里的 ~/.zcode/ 为绝对路径
+#     （ZCode 代理加载器只认真实文件：readdir 的 Dirent.isFile() 对 symlink 返回 false；Read 工具要求绝对路径）。
+#   - 已有同名真实目录/文件先备份为 <名>.bak-<时间戳> 再替换；
 #     被加载器扫描的目录（技能根、角色目录）内条目备份到扫描根外的兄弟目录 <root>-backups/，
 #     单文件备份（全局 AGENTS.md、额度脚本）原地；
 #     已是指向仓库的正确链接则跳过；重复执行幂等（不重复备份、不报错）。
@@ -47,18 +49,32 @@ AGENT_SRC_DIR="$REPO_ROOT/agents"
 GLOBAL_AGENTS_MD_SRC="$REPO_ROOT/config/AGENTS.md"
 QUOTA_SCRIPT_SRC="$REPO_ROOT/config/scripts/quota-snapshot.py"
 
-# 额度脚本（config/scripts/quota-snapshot.py）写死的两个本机应用路径，仅用于装前检测
-QUOTA_APP_PATHS=(
-  "/Applications/OpenCode.app/Contents/Resources/opencode-cli"
-  "/Applications/ServBay/package/node/current/bin/bl"
-)
-# 测试接缝：MYSKILLS_QUOTA_APP_PATHS（冒号分隔）可覆盖上面的应用路径列表，仅用于模拟路径缺失
-if [ -n "${MYSKILLS_QUOTA_APP_PATHS:-}" ]; then
-  _old_ifs="$IFS"
-  IFS=':'
-  read -r -a QUOTA_APP_PATHS <<< "$MYSKILLS_QUOTA_APP_PATHS"
-  IFS="$_old_ifs"
-fi
+# 额度脚本依赖的两个外部 CLI：opencode-cli 与 bl（阿里百炼 npm 包的 bl 命令）。
+# 仅用于装前检测：按 PATH / 标准安装位置 / $HOME 下的 nvm 动态探测，不写死本机绝对路径。
+find_quota_cli() { # <opencode-cli|bl>；找到输出路径并返回 0
+  case "$1" in
+    opencode-cli)
+      if command -v opencode-cli >/dev/null 2>&1; then
+        command -v opencode-cli; return 0
+      fi
+      if [ -x "/Applications/OpenCode.app/Contents/Resources/opencode-cli" ]; then
+        printf '%s
+' "/Applications/OpenCode.app/Contents/Resources/opencode-cli"; return 0
+      fi
+      ;;
+    bl)
+      if command -v bl >/dev/null 2>&1; then
+        command -v bl; return 0
+      fi
+      local candidate
+      for candidate in "$HOME"/.nvm/versions/node/*/bin/bl "$HOME"/.local/bin/bl /opt/homebrew/bin/bl /usr/local/bin/bl; do
+        if [ -x "$candidate" ]; then printf '%s
+' "$candidate"; return 0; fi
+      done
+      ;;
+  esac
+  return 1
+}
 
 # 仓库根部的基础设施/文档目录，不算技能
 is_infra_name() {
@@ -78,6 +94,7 @@ usage() {
   （无参数）   symlink 模式安装；目标目录不支持 symlink 时自动整体降级为复制
   --copy       强制复制模式（等价于环境变量 MYSKILLS_FORCE_COPY=1）
   -h, --help   显示本帮助
+注意：角色定义（~/.zcode/agents/）无论何种模式都安装为真实文件，并把 ~ 路径展开为绝对路径。
 EOF
 }
 
@@ -86,9 +103,19 @@ check_dependencies() {
   local missing=() p
   command -v git >/dev/null 2>&1 || missing+=("git 未找到 —— 技能同步（git 提交/推送）将不可用")
   command -v python3 >/dev/null 2>&1 || missing+=("python3 未找到 —— 额度脚本 config/scripts/quota-snapshot.py 无法运行")
-  for p in ${QUOTA_APP_PATHS[@]+"${QUOTA_APP_PATHS[@]}"}; do
-    [ -x "$p" ] || missing+=("额度脚本写死的应用路径不存在：$p —— 对应额度池查询将不可用")
-  done
+  if [ -n "${MYSKILLS_QUOTA_APP_PATHS:-}" ]; then
+    # 测试接缝：冒号分隔的候选路径列表（用于模拟路径缺失）
+    local _old_ifs="$IFS"
+    IFS=':'
+    read -r -a QUOTA_APP_PATHS <<< "$MYSKILLS_QUOTA_APP_PATHS"
+    IFS="$_old_ifs"
+    for p in ${QUOTA_APP_PATHS[@]+"${QUOTA_APP_PATHS[@]}"}; do
+      [ -x "$p" ] || missing+=("额度脚本依赖的应用路径不存在：$p —— 对应额度池查询将不可用")
+    done
+  else
+    find_quota_cli opencode-cli >/dev/null 2>&1 || missing+=("opencode-cli 未找到 —— 对应额度池查询将不可用")
+    find_quota_cli bl >/dev/null 2>&1 || missing+=("bl 未找到 —— 阿里 Token Plan 额度查询将不可用（npm i -g bailian-cli）")
+  fi
   if [ "${#missing[@]}" -gt 0 ]; then
     local m
     for m in ${missing[@]+"${missing[@]}"}; do warn "[依赖] ${m}（不中断安装）"; done
@@ -161,6 +188,19 @@ copy_item() { # <src> <target>
   else
     cp "$1" "$2"
   fi
+}
+
+# ---------- 角色定义安装：始终复制 + 展开 ~ 路径 ----------
+# ZCode 代理加载器按 readdir 的 Dirent.isFile() 过滤，symlink 返回 false → 链接会让代理全部消失，
+# 因此角色无论 link/copy 模式都必须落成真实文件。仓库源文件用 ~/.zcode/... 保持跨设备可移植，
+# 而 Read 工具要求绝对路径，安装时统一展开为 $HOME。
+install_agent_file() { # <src> <target>
+  local src="$1" target="$2" tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/myskills-agent.XXXXXX")" || die "无法创建临时文件（角色路径展开）"
+  sed "s|~/.zcode/|$HOME/.zcode/|g" "$src" > "$tmp"
+  chmod 644 "$tmp"
+  install_item "$tmp" "$target" "copy"
+  rm -f "$tmp"
 }
 
 # ---------- 单条目安装（幂等核心） ----------
@@ -251,7 +291,7 @@ main() {
   else
     mode="link"
     local probe_failed=""
-    for root in ${SKILL_TARGET_ROOTS[@]+"${SKILL_TARGET_ROOTS[@]}"} "$AGENT_TARGET_DIR" "${GLOBAL_AGENTS_MD_TARGET%/*}" "${QUOTA_SCRIPT_TARGET%/*}"; do
+    for root in ${SKILL_TARGET_ROOTS[@]+"${SKILL_TARGET_ROOTS[@]}"} "${GLOBAL_AGENTS_MD_TARGET%/*}" "${QUOTA_SCRIPT_TARGET%/*}"; do
       probe_symlink_support "$root" || probe_failed="$probe_failed $root"
     done
     if [ -n "$probe_failed" ]; then
@@ -271,10 +311,10 @@ main() {
     done
   done
 
-  # 角色定义 → ZCode 角色目录
-  say "[角色] -> $AGENT_TARGET_DIR"
+  # 角色定义 → ZCode 角色目录（始终真实文件 + ~ 展开，原因见 install_agent_file）
+  say "[角色] -> ${AGENT_TARGET_DIR}（始终复制并展开 ~ 为绝对路径）"
   for f in ${agent_files[@]+"${agent_files[@]}"}; do
-    install_item "$AGENT_SRC_DIR/$f" "$AGENT_TARGET_DIR/$f" "$mode"
+    install_agent_file "$AGENT_SRC_DIR/$f" "$AGENT_TARGET_DIR/$f"
   done
 
   # 全局规范 → ZCode 全局 AGENTS.md（已有真实文件会在 install_item 里先备份）

@@ -155,23 +155,19 @@ if [ ! -f "$INSTALL_SH" ]; then
 fi
 
 # =====================================================================
-# 场景 0：install.sh 与额度脚本里的两个应用路径常量一致（防漂移）
+# 场景 0：额度脚本与安装检测不写死本机绝对路径（bl / opencode-cli 动态发现）
 # =====================================================================
 say ""
-say "[场景0] install.sh 与 quota-snapshot.py 应用路径常量一致性"
-py_cli_line="$(grep -m1 '^CLI = ' "$QUOTA_SRC" || true)"
-py_bl_line="$(grep -m1 '^BL_FALLBACK = ' "$QUOTA_SRC" || true)"
-py_cli="${py_cli_line#*\"}"; py_cli="${py_cli%%\"*}"
-py_bl="${py_bl_line#*\"}";  py_bl="${py_bl%%\"*}"
-if [ -n "$py_cli" ] && grep -qF "$py_cli" "$INSTALL_SH"; then
-  pass "场景0 install.sh 包含额度脚本的 CLI 路径常量（${py_cli}）"
+say "[场景0] 额度脚本与安装检测使用动态路径，不硬编码 ServBay/个人目录"
+if grep -q 'def find_bl' "$QUOTA_SRC" && ! grep -q 'ServBay' "$QUOTA_SRC" && ! grep -q '/Users/' "$QUOTA_SRC"; then
+  pass "场景0 quota-snapshot.py 动态查找 bl，无 ServBay/个人绝对路径"
 else
-  fail "场景0 install.sh 缺少额度脚本的 CLI 路径常量（quota-snapshot.py 中为 ${py_cli:-未提取到}）"
+  fail "场景0 quota-snapshot.py 仍含硬编码路径或缺少 find_bl"
 fi
-if [ -n "$py_bl" ] && grep -qF "$py_bl" "$INSTALL_SH"; then
-  pass "场景0 install.sh 包含额度脚本的 BL_FALLBACK 路径常量（${py_bl}）"
+if grep -q 'find_quota_cli' "$INSTALL_SH" && ! grep -q 'ServBay' "$INSTALL_SH" && ! grep -q '/Users/' "$INSTALL_SH"; then
+  pass "场景0 install.sh 动态查找 opencode-cli/bl，无 ServBay/个人绝对路径"
 else
-  fail "场景0 install.sh 缺少额度脚本的 BL_FALLBACK 路径常量（quota-snapshot.py 中为 ${py_bl:-未提取到}）"
+  fail "场景0 install.sh 仍含硬编码路径或缺少 find_quota_cli"
 fi
 
 # =====================================================================
@@ -201,14 +197,13 @@ fi
 mismatch=""
 for a in "${AGENT_FILES[@]}"; do
   t="$H1/.zcode/agents/$a"
-  if [ ! -L "$t" ] || [ "$(readlink "$t")" != "$REPO_ROOT/agents/$a" ]; then
-    mismatch="$mismatch $a"
-  fi
+  if [ -L "$t" ] || [ ! -f "$t" ]; then mismatch="$mismatch $a(非真实文件)"; continue; fi
+  cmp -s <(sed "s|~/.zcode/|$H1/.zcode/|g" "$REPO_ROOT/agents/$a") "$t" || mismatch="$mismatch $a(内容未按 ~ 展开)"
 done
 if [ -z "$mismatch" ]; then
-  pass "场景1 全部角色定义 symlink 到 ~/.zcode/agents 且指向仓库源"
+  pass "场景1 全部角色定义为真实文件且 ~ 已展开为沙箱 HOME 绝对路径（ZCode 代理扫描不认 symlink）"
 else
-  fail "场景1 角色链接缺失或指向错误：$mismatch"
+  fail "场景1 角色安装不符：$mismatch"
 fi
 
 assert_symlink_to "场景1 全局 AGENTS.md symlink 指向仓库 config/AGENTS.md" \
@@ -241,6 +236,11 @@ mkdir -p "$H2/.zcode/skills/$S0"
 printf 'local-drift\n' > "$H2/.zcode/skills/$S0/LOCAL.md"
 # 与仓库角色同名的本地真实文件
 printf 'local-agent-drift\n' > "$H2/.zcode/agents/$A0"
+# 另一个角色预置为指向仓库的旧 symlink（复现 2026-12-25 事故：ZCode 扫不到 symlink 致代理全灭）
+A1="${AGENT_FILES[1]:-}"
+if [ -n "$A1" ] && [ "$A1" != "$A0" ]; then
+  ln -s "$REPO_ROOT/agents/$A1" "$H2/.zcode/agents/$A1"
+fi
 # 已有全局 AGENTS.md
 printf 'my-local-global-rules\n' > "$H2/.zcode/AGENTS.md"
 # 已有额度脚本（模拟本地旧版本）
@@ -293,9 +293,22 @@ else
   fail "场景2 技能备份保留本地漂移内容（无备份可查）"
 fi
 
-# 同名角色文件 → 备份后替换为链接
-assert_symlink_to "场景2 同名角色文件已替换为指向仓库的 symlink" \
-  "$H2/.zcode/agents/$A0" "$REPO_ROOT/agents/$A0"
+# 同名角色文件 → 备份后替换为真实文件（~ 展开）
+if [ ! -L "$H2/.zcode/agents/$A0" ] \
+  && cmp -s <(sed "s|~/.zcode/|$H2/.zcode/|g" "$REPO_ROOT/agents/$A0") "$H2/.zcode/agents/$A0"; then
+  pass "场景2 同名角色文件已替换为真实文件且 ~ 展开为绝对路径"
+else
+  fail "场景2 同名角色文件未被替换为正确展开的真实文件"
+fi
+# 旧 symlink → 替换为真实文件（ZCode 扫不到 symlink 的事故回归）
+if [ -n "$A1" ] && [ "$A1" != "$A0" ]; then
+  if [ ! -L "$H2/.zcode/agents/$A1" ] \
+    && cmp -s <(sed "s|~/.zcode/|$H2/.zcode/|g" "$REPO_ROOT/agents/$A1") "$H2/.zcode/agents/$A1"; then
+    pass "场景2 旧角色 symlink 已替换为真实文件（ZCode 扫描回归）"
+  else
+    fail "场景2 旧角色 symlink 未被替换为真实文件"
+  fi
+fi
 if bak="$(find_backup_of "$H2/.zcode/agents/$A0")"; then
   case "$bak" in
     "$H2/.zcode/agents-backups/"*) pass "场景2 角色备份落在扫描根外的 agents-backups 兄弟目录" ;;
@@ -338,6 +351,7 @@ assert_eq "场景2 重跑退出码为 0" "0" "$rc2b"
 bak_after="$(total_backup_count "$H2")"
 assert_eq "场景2 重跑不新增备份（幂等）" "$bak_before" "$bak_after"
 assert_symlink_to "场景2 重跑后技能链接仍正确" "$H2/.zcode/skills/$S0" "$REPO_ROOT/$S0"
+[ ! -L "$H2/.zcode/agents/$A0" ] && pass "场景2 重跑后角色仍是真实文件" || fail "场景2 重跑后角色变成了链接"
 assert_symlink_to "场景2 重跑后全局规范链接仍正确" "$H2/.zcode/AGENTS.md" "$REPO_ROOT/config/AGENTS.md"
 assert_symlink_to "场景2 重跑后额度脚本链接仍正确" "$H2/$QUOTA_TARGET_REL" "$QUOTA_SRC"
 assert_eq "场景2 重跑后外部技能内容仍原样" \
@@ -378,9 +392,9 @@ fi
 mismatch=""
 for a in "${AGENT_FILES[@]}"; do
   t="$H3/.zcode/agents/$a"
-  if [ -L "$t" ] || ! cmp -s "$REPO_ROOT/agents/$a" "$t"; then mismatch="$mismatch $a"; fi
+  if [ -L "$t" ] || ! cmp -s <(sed "s|~/.zcode/|$H3/.zcode/|g" "$REPO_ROOT/agents/$a") "$t"; then mismatch="$mismatch $a"; fi
 done
-[ -z "$mismatch" ] && pass "场景3 全部角色定义为真实文件且内容与仓库一致" \
+[ -z "$mismatch" ] && pass "场景3 全部角色定义为真实文件且内容与仓库 ~ 展开后一致" \
   || fail "场景3 角色复制结果不符：$mismatch"
 
 assert_file_same_as "场景3 全局 AGENTS.md 为真实文件且内容与仓库一致" \
@@ -435,11 +449,11 @@ say "[场景5] 依赖缺失：警告但不中断安装"
 H5="$(mk_home)"; TMP_HOMES+=("$H5")
 FAKEBIN="$H5/fakebin"
 mkdir -p "$FAKEBIN"
-for tool in mkdir ln mv rm cp date readlink diff cmp cat ls dirname; do
+for tool in mkdir ln mv rm cp date readlink diff cmp cat ls dirname sed mktemp chmod; do
   src="$(command -v "$tool" 2>/dev/null)" && ln -s "$src" "$FAKEBIN/$tool"
 done
 FAKE_APP_A="/nonexistent-myskills-test/OpenCode.app/Contents/Resources/opencode-cli"
-FAKE_APP_B="/nonexistent-myskills-test/ServBay/package/node/current/bin/bl"
+FAKE_APP_B="/nonexistent-myskills-test/package/node/current/bin/bl"
 out5="$(env -i HOME="$H5" PATH="$FAKEBIN" MYSKILLS_QUOTA_APP_PATHS="$FAKE_APP_A:$FAKE_APP_B" /bin/bash "$INSTALL_SH" 2>&1)"; rc5=$?
 assert_eq "场景5 缺 git/python3/应用路径时退出码仍为 0" "0" "$rc5"
 
